@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El precio verdadero</title>
+  <meta name="description" content="Calcula los costos ambientales y sociales ocultos de lo que compras." />
+  <style>
+    :root {
+      --bg: #f3f6f1;
+      --card: #ffffff;
+      --ink: #1d2b22;
+      --muted: #5d6e63;
+      --green: #2f6b45;
+      --green-dark: #224f33;
+      --green-soft: #e3efe6;
+      --earth: #b8733a;
+      --line: #d8e2da;
+      --error-bg: #fdecea;
+      --error-ink: #8a2a1d;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, var(--green-dark), var(--green));
+      color: #fff;
+      padding: 48px 20px 88px;
+      text-align: center;
+    }
+    header .tag {
+      display: inline-block;
+      font-size: .78rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,.14);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    header h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 5vw, 2.9rem);
+      font-weight: 800;
+      letter-spacing: -.02em;
+    }
+    header p {
+      margin: 0 auto;
+      max-width: 560px;
+      opacity: .9;
+      font-size: 1.05rem;
+    }
+    main {
+      max-width: 720px;
+      margin: -56px auto 40px;
+      padding: 0 16px;
+      display: grid;
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 28px rgba(29, 43, 34, .09);
+      padding: 28px;
+    }
+    form { display: grid; gap: 18px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } .card { padding: 22px; } }
+    label { font-weight: 600; font-size: .95rem; display: block; margin-bottom: 6px; }
+    select, input {
+      width: 100%;
+      font: inherit;
+      padding: 12px 14px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: #fbfcfa;
+      color: var(--ink);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(47,107,69,.18);
+    }
+    input.invalid { border-color: var(--error-ink); }
+    .otro { margin-top: 12px; }
+    .otro[hidden] { display: none; }
+    .hint { font-size: .82rem; color: var(--error-ink); margin-top: 6px; min-height: 1em; }
+    button {
+      font: inherit;
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 14px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--green);
+      color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background .15s, transform .05s;
+    }
+    button:hover:not(:disabled) { background: var(--green-dark); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: .65; cursor: not-allowed; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+    }
+    #loading .spinner { border-color: var(--green-soft); border-top-color: var(--green); width: 26px; height: 26px; }
+
+    #result { display: none; }
+    #result .head {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 16px;
+    }
+    #result h2 { margin: 0; font-size: 1.25rem; color: var(--green-dark); }
+    #result .paid { color: var(--muted); font-size: .95rem; }
+    #result .paid strong { color: var(--earth); }
+    .answer { font-size: 1rem; overflow-wrap: anywhere; }
+    .answer h3, .answer h4 { color: var(--green-dark); margin: 18px 0 6px; font-size: 1.05rem; }
+    .answer p { margin: 0 0 10px; }
+    .answer ul, .answer ol { margin: 0 0 12px; padding-left: 22px; }
+    .answer li { margin-bottom: 4px; }
+    .answer strong { color: var(--green-dark); }
+    .note {
+      margin-top: 18px; font-size: .85rem; color: var(--muted);
+      background: var(--green-soft); padding: 10px 14px; border-radius: 10px;
+    }
+
+    #error {
+      display: none;
+      background: var(--error-bg);
+      color: var(--error-ink);
+      border-left: 5px solid var(--error-ink);
+    }
+    #error h2 { margin: 0 0 6px; font-size: 1.1rem; }
+    #error p { margin: 0; }
+
+    footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 32px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="tag">4.3 Externalización e internalización de costos</span>
+    <h1>El precio verdadero</h1>
+    <p>Elige un producto y lo que pagaste por él. Calculamos los costos ambientales y sociales que no aparecen en la etiqueta.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <form id="form" novalidate>
+        <div class="row">
+          <div>
+            <label for="producto">Producto</label>
+            <select id="producto" name="producto" required>
+              <option value="jeans">jeans</option>
+              <option value="hamburguesa de res">hamburguesa de res</option>
+              <option value="celular">celular</option>
+              <option value="botella de agua de 1 L">botella de agua de 1 L</option>
+              <option value="playera de algodón">playera de algodón</option>
+              <option value="laptop">laptop</option>
+              <option value="__otro__">Otro (escribir mi producto)</option>
+            </select>
+            <div id="otroWrap" class="otro" hidden>
+              <label for="otro">¿Cuál es tu producto?</label>
+              <input id="otro" name="otro" type="text" maxlength="80" placeholder="Ej. tenis de piel, refresco de 600 ml" autocomplete="off" />
+              <div class="hint" id="hintOtro"></div>
+            </div>
+          </div>
+          <div>
+            <label for="precio">Precio que pagué (MXN)</label>
+            <input id="precio" name="precio" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 650" required />
+            <div class="hint" id="hint"></div>
+          </div>
+        </div>
+        <button type="submit" id="btn">Calcular</button>
+      </form>
+    </section>
+
+    <section class="card" id="loading" aria-live="polite">
+      <div class="spinner"></div>
+      <span>Calculando impacto ambiental y social...</span>
+    </section>
+
+    <section class="card" id="result" aria-live="polite">
+      <div class="head">
+        <h2 id="resTitle">Resultado</h2>
+        <span class="paid" id="resPaid"></span>
+      </div>
+      <div class="answer" id="answer"></div>
+      <div class="note">Las cifras son estimaciones generadas por IA con fines educativos.</div>
+    </section>
+
+    <section class="card" id="error" role="alert">
+      <h2>No se pudo calcular</h2>
+      <p id="errorMsg"></p>
+    </section>
+  </main>
+
+  <footer>Desarrollo Sustentable · Unidad 4</footer>
+
+  <script>
+    // Pega aquí la URL de tu webhook de Make
+    const WEBHOOK_URL = "https://hook.us2.make.com/upv3nb6we5hw8dbc67046diah5k2ll3s";
+
+    const form = document.getElementById("form");
+    const selProducto = document.getElementById("producto");
+    const inpPrecio = document.getElementById("precio");
+    const hint = document.getElementById("hint");
+    const btn = document.getElementById("btn");
+    const loading = document.getElementById("loading");
+    const result = document.getElementById("result");
+    const answer = document.getElementById("answer");
+    const errorBox = document.getElementById("error");
+    const errorMsg = document.getElementById("errorMsg");
+
+    const fmtMXN = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+
+    function escapeHTML(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // Markdown sencillo: títulos, negritas, cursivas, listas y saltos de línea
+    function inline(s) {
+      return s
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/__(.+?)__/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, "$1<em>$2</em>");
+    }
+
+    function renderText(raw) {
+      const lines = escapeHTML(raw.replace(/\r\n/g, "\n").trim()).split("\n");
+      let html = "", list = null, para = [];
+
+      const flushPara = () => { if (para.length) { html += "<p>" + para.map(inline).join("<br>") + "</p>"; para = []; } };
+      const closeList = () => { if (list) { html += "</" + list + ">"; list = null; } };
+
+      for (const line of lines) {
+        const t = line.trim();
+        let m;
+        if (!t) { flushPara(); closeList(); continue; }
+        if ((m = t.match(/^#{1,6}\s+(.*)$/))) {
+          flushPara(); closeList();
+          html += "<h3>" + inline(m[1]) + "</h3>";
+        } else if ((m = t.match(/^[-*•]\s+(.*)$/))) {
+          flushPara();
+          if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; }
+          html += "<li>" + inline(m[1]) + "</li>";
+        } else if ((m = t.match(/^(\d+)[.)]\s+(.*)$/))) {
+          flushPara();
+          if (list !== "ol") { closeList(); html += '<ol start="' + m[1] + '">'; list = "ol"; }
+          html += "<li>" + inline(m[2]) + "</li>";
+        } else {
+          closeList();
+          para.push(t);
+        }
+      }
+      flushPara(); closeList();
+      return html;
+    }
+
+    // Acepta texto plano o JSON ({response}, {result}, {text}...)
+    function extractText(body) {
+      const trimmed = body.trim();
+      if (trimmed.startsWith("{") || trimmed.startsWith("[") || trimmed.startsWith('"')) {
+        try {
+          const data = JSON.parse(trimmed);
+          if (typeof data === "string") return data;
+          for (const k of ["response", "result", "text", "message", "answer", "output"]) {
+            if (data && typeof data[k] === "string") return data[k];
+          }
+          return JSON.stringify(data, null, 2);
+        } catch (_) { /* no era JSON, se usa como texto */ }
+      }
+      return body;
+    }
+
+    function show(el, on) { el.style.display = on ? (el === loading ? "flex" : "block") : "none"; }
+
+    function setLoading(on) {
+      btn.disabled = on;
+      btn.innerHTML = on ? '<span class="spinner"></span> Calculando...' : "Calcular";
+      show(loading, on);
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      show(errorBox, true);
+      errorBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    const otroWrap = document.getElementById("otroWrap");
+    const inpOtro = document.getElementById("otro");
+    const hintOtro = document.getElementById("hintOtro");
+
+    selProducto.addEventListener("change", () => {
+      const esOtro = selProducto.value === "__otro__";
+      otroWrap.hidden = !esOtro;
+      if (esOtro) inpOtro.focus();
+    });
+    inpOtro.addEventListener("input", () => { inpOtro.classList.remove("invalid"); hintOtro.textContent = ""; });
+    inpPrecio.addEventListener("input", () => { inpPrecio.classList.remove("invalid"); hint.textContent = ""; });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      show(result, false);
+      show(errorBox, false);
+
+      const esOtro = selProducto.value === "__otro__";
+      const producto = esOtro ? inpOtro.value.trim().replace(/\s+/g, " ") : selProducto.value;
+      const precio = Number(inpPrecio.value);
+
+      if (esOtro && producto.length < 2) {
+        inpOtro.classList.add("invalid");
+        hintOtro.textContent = "Escribe el nombre de tu producto.";
+        inpOtro.focus();
+        return;
+      }
+
+      if (!inpPrecio.value || !Number.isFinite(precio) || precio <= 0) {
+        inpPrecio.classList.add("invalid");
+        hint.textContent = "Escribe un precio mayor a 0.";
+        inpPrecio.focus();
+        return;
+      }
+
+      if (!WEBHOOK_URL.startsWith("http")) {
+        showError("Falta configurar la URL del webhook de Make en el código de la página (constante WEBHOOK_URL).");
+        return;
+      }
+
+      setLoading(true);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90000);
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ producto: producto, precio: precio }),
+          signal: controller.signal
+        });
+        const body = await res.text();
+
+        if (!res.ok) {
+          throw new Error("Make respondió con el código " + res.status + (body ? ": " + body.slice(0, 200) : "."));
+        }
+        if (/^\s*accepted\s*$/i.test(body)) {
+          throw new Error("Make solo respondió \"Accepted\". Revisa que el escenario esté activo y termine con el módulo Webhook response.");
+        }
+
+        const text = extractText(body);
+        if (!text.trim()) throw new Error("La respuesta llegó vacía. Revisa el módulo de IA en Make.");
+
+        document.getElementById("resTitle").textContent = "Precio verdadero: " + producto;
+        document.getElementById("resPaid").innerHTML = "Pagaste <strong>" + fmtMXN.format(precio) + "</strong>";
+        answer.innerHTML = renderText(text);
+        show(result, true);
+        result.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        if (err.name === "AbortError") {
+          showError("La IA tardó demasiado en responder. Intenta de nuevo en un momento.");
+        } else if (err instanceof TypeError) {
+          showError("No hubo conexión con Make. Revisa tu internet, la URL del webhook y que el escenario esté activo.");
+        } else {
+          showError(err.message);
+        }
+      } finally {
+        clearTimeout(timer);
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
